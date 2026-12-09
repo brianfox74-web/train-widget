@@ -50,7 +50,8 @@ const ukMinutesNow = () => {
 
 async function fetchRaw() {
   const r = await fetch(process.env.RDM_URL, {
-    headers: { 'x-apikey': process.env.RDM_KEY },
+    headers: { 'x-apikey': process.env.RDM_KEY, 'Cache-Control': 'no-cache' },
+    cache: 'no-store',
   });
   const text = await r.text();
   return { status: r.status, text };
