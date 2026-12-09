@@ -57,17 +57,32 @@ async function fetchRaw() {
   return { status: r.status, text };
 }
 
-async function liveStatus() {
+// True if the service's destination is Birmingham (New Street, International, etc).
+const goesToBirmingham = (svc) => {
+  const dest = pick(svc, 'destination') || [];
+  return dest.some((d) =>
+    String(pick(d, 'locationName') || '').toLowerCase().startsWith('birmingham') ||
+    ['BHM', 'BHI'].includes(String(pick(d, 'crs') || '').toUpperCase())
+  );
+};
+
+// target is the departure time to look for. ?std=HH:MM overrides it for testing.
+async function liveStatus(target) {
   const { status, text } = await fetchRaw();
   if (status !== 200) return 'error';
   const data = JSON.parse(text);
-  const services =
-    pick(data, 'trainServices', 'services', 'departures') || [];
-  const svc = services.find((s) => pick(s, 'std', 'scheduledTime') === '07:10');
+  const services = pick(data, 'trainServices', 'services', 'departures') || [];
+  // The Wellington board lists trains in both directions, so match the
+  // time AND a Birmingham destination.
+  const svc = services.find(
+    (s) => pick(s, 'std', 'scheduledTime') === target && goesToBirmingham(s)
+  );
 
   if (!svc) {
     const now = ukMinutesNow();
-    return now >= 7 * 60 + 10 && now <= 7 * 60 + 30 ? 'departed' : 'missing';
+    const [h, m] = target.split(':').map(Number);
+    const dep = h * 60 + m;
+    return now >= dep && now <= dep + 20 ? 'departed' : 'missing';
   }
   const etd = String(pick(svc, 'etd', 'expectedTime') || '').toLowerCase();
   if (pick(svc, 'isCancelled') === true || etd === 'cancelled') return 'cancelled';
@@ -87,7 +102,8 @@ module.exports = async (req, res) => {
       const { status, text } = await fetchRaw();
       return res.status(200).send(`HTTP ${status}\n` + text.slice(0, 3000));
     }
-    const key = mode === 'live' ? await liveStatus() : mode;
+    const target = /^\d\d:\d\d$/.test(req.query.std || '') ? req.query.std : '07:10';
+    const key = mode === 'live' ? await liveStatus(target) : mode;
     return res.status(200).send(table[key] || table.ontime);
   } catch (e) {
     if (mode === 'raw' || req.query.debug !== undefined) {
