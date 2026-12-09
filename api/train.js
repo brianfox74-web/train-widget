@@ -90,6 +90,14 @@ module.exports = async (req, res) => {
     const key = mode === 'live' ? await liveStatus() : mode;
     return res.status(200).send(table[key] || table.ontime);
   } catch (e) {
+    if (mode === 'raw' || req.query.debug !== undefined) {
+      // Debug only: shows the error and whether the variables exist (never their values).
+      return res.status(200).send(
+        `ERROR: ${e && e.message}\n` +
+        `RDM_URL set: ${Boolean(process.env.RDM_URL)}\n` +
+        `RDM_KEY set: ${Boolean(process.env.RDM_KEY)}`
+      );
+    }
     return res.status(200).send(table.error);
   }
 };
