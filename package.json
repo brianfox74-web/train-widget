@@ -1,0 +1,6 @@
+{
+  "name": "train-widget",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One-line status for the 07:10 Wellington to Birmingham train"
+}
